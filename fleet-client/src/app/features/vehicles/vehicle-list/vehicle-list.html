@@ -1,0 +1,18 @@
+<h2>Fleet Vehicles</h2>
+
+@if (loading()) {
+  <p>Loading vehicles...</p>
+} @else if (error()) {
+  <p>{{ error() }}</p>
+} @else {
+  <ul>
+    @for (vehicle of vehicles(); track vehicle.id) {
+      <li>
+        <strong>{{ vehicle.registrationNumber }}</strong> —
+        {{ vehicle.make }} {{ vehicle.model }} ({{ vehicle.status }})
+      </li>
+    } @empty {
+      <li>No vehicles found.</li>
+    }
+  </ul>
+}
