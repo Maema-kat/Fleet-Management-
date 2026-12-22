@@ -2,5 +2,9 @@
 <project version="4">
   <component name="VcsDirectoryMappings">
     <mapping directory="" vcs="Git" />
+<<<<<<< HEAD
+=======
+    <mapping directory="$PROJECT_DIR$/Fleet-Management-" vcs="Git" />
+>>>>>>> 622afb6 (Complete core 3-screen MVP with navigation, styling, and role seeding)
   </component>
 </project>

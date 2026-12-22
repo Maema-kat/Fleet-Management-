@@ -2,7 +2,11 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
+<<<<<<< HEAD
       <module fileurl="file://$PROJECT_DIR$/.idea/Fleet-Management-.iml" filepath="$PROJECT_DIR$/.idea/Fleet-Management-.iml" />
+=======
+      <module fileurl="file://$PROJECT_DIR$/.idea/Fleet Manager Java Backend.iml" filepath="$PROJECT_DIR$/.idea/Fleet Manager Java Backend.iml" />
+>>>>>>> 622afb6 (Complete core 3-screen MVP with navigation, styling, and role seeding)
     </modules>
   </component>
 </project>
