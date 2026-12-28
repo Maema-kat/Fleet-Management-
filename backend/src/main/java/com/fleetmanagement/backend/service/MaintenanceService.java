@@ -1,5 +1,7 @@
 package com.fleetmanagement.backend.service;
 
+
+
 import com.fleetmanagement.backend.dto.MaintenanceRequest;
 import com.fleetmanagement.backend.dto.MaintenanceResponse;
 import com.fleetmanagement.backend.entity.Maintenance;
@@ -10,11 +12,14 @@ import com.fleetmanagement.backend.enums.MaintenanceStatus;
 import com.fleetmanagement.backend.enums.VehicleStatus;
 import com.fleetmanagement.backend.exceptions.BusinessRuleException;
 import com.fleetmanagement.backend.exceptions.ResourceNotFoundException;
+import com.fleetmanagement.backend.repository.AssignmentRepository;
 import com.fleetmanagement.backend.repository.MaintenanceRepository;
 import com.fleetmanagement.backend.repository.MechanicRepository;
 import com.fleetmanagement.backend.repository.VehicleRepository;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 @Service
 public class MaintenanceService {
@@ -22,30 +27,34 @@ public class MaintenanceService {
     private final MaintenanceRepository maintenanceRepository;
     private final VehicleRepository vehicleRepository;
     private final MechanicRepository mechanicRepository;
+    private final AssignmentRepository assignmentRepository;
 
-        public MaintenanceService(
-                MaintenanceRepository maintenanceRepository,
-                VehicleRepository vehicleRepository,
-                MechanicRepository mechanicRepository) {
-
-            this.maintenanceRepository = maintenanceRepository;
-            this.vehicleRepository = vehicleRepository;
-            this.mechanicRepository = mechanicRepository;
-        }
+    public MaintenanceService(MaintenanceRepository maintenanceRepository,
+                              VehicleRepository vehicleRepository,
+                              MechanicRepository mechanicRepository,
+                              AssignmentRepository assignmentRepository) {
+        this.maintenanceRepository = maintenanceRepository;
+        this.vehicleRepository = vehicleRepository;
+        this.mechanicRepository = mechanicRepository;
+        this.assignmentRepository = assignmentRepository;
+    }
 
     @Transactional
     public MaintenanceResponse createMaintenance(MaintenanceRequest request) {
-
         VehicleEntity vehicle = vehicleRepository.findById(request.getVehicleId())
                 .orElseThrow(() -> new ResourceNotFoundException("Vehicle not found"));
         Mechanic mechanic = mechanicRepository.findById(request.getMechanicId())
                 .orElseThrow(() -> new ResourceNotFoundException("Mechanic not found"));
 
-        if (request.getMaintenanceDate() == null || request.getDescription() == null
-                || request.getDescription().isBlank())
+        if (vehicle.getStatus() == VehicleStatus.RETIRED)
+            throw new BusinessRuleException("A retired vehicle cannot be scheduled for maintenance");
+        if (request.getMaintenanceDate() == null
+                || request.getDescription() == null || request.getDescription().isBlank())
             throw new BusinessRuleException("Maintenance date and description are required");
         if (request.getCost() != null && request.getCost() < 0)
             throw new BusinessRuleException("Maintenance cost cannot be negative");
+        if (request.getOdometer() != null && request.getOdometer() < vehicle.getMileage())
+            throw new BusinessRuleException("Odometer cannot be lower than the vehicle's known mileage");
 
         Maintenance maintenance = new Maintenance();
         maintenance.setVehicle(vehicle);
@@ -67,8 +76,12 @@ public class MaintenanceService {
             throw new BusinessRuleException("Only scheduled maintenance can be started");
 
         VehicleEntity vehicle = maintenance.getVehicle();
-        if (assignmentRepository.existsByVehicleIdAndStatus(vehicle.getId(), AssignmentStatus.ACTIVE))
+        if (vehicle.getStatus() == VehicleStatus.RETIRED)
+            throw new BusinessRuleException("A retired vehicle cannot be serviced");
+        if (assignmentRepository.existsByVehicle_IdAndStatus(vehicle.getId(), AssignmentStatus.ACTIVE))
             throw new BusinessRuleException("End the vehicle's active assignment before starting maintenance");
+        if (maintenanceRepository.existsByVehicle_IdAndStatus(vehicle.getId(), MaintenanceStatus.IN_PROGRESS))
+            throw new BusinessRuleException("This vehicle already has maintenance in progress");
 
         maintenance.setStatus(MaintenanceStatus.IN_PROGRESS);
         vehicle.setStatus(VehicleStatus.MAINTENANCE);
@@ -85,18 +98,28 @@ public class MaintenanceService {
             throw new BusinessRuleException("Only maintenance in progress can be completed");
 
         maintenance.setStatus(MaintenanceStatus.COMPLETED);
+        Maintenance saved = maintenanceRepository.save(maintenance);
 
         VehicleEntity vehicle = maintenance.getVehicle();
-        if (vehicle.getStatus() == VehicleStatus.MAINTENANCE) {   // never touch a RETIRED vehicle
+        boolean stillInProgress = maintenanceRepository.existsByVehicle_IdAndStatus(
+                vehicle.getId(), MaintenanceStatus.IN_PROGRESS);
+
+        if (!stillInProgress && vehicle.getStatus() == VehicleStatus.MAINTENANCE) {
             vehicle.setStatus(VehicleStatus.AVAILABLE);
             vehicleRepository.save(vehicle);
         }
 
-        return toResponse(maintenanceRepository.save(maintenance));
+        return toResponse(saved);
     }
 
+    @Transactional(readOnly = true)
     public MaintenanceResponse getMaintenanceById(Long id) {
         return toResponse(findOrThrow(id));
+    }
+
+    @Transactional(readOnly = true)
+    public List<MaintenanceResponse> getAllMaintenance() {
+        return maintenanceRepository.findAll().stream().map(this::toResponse).toList();
     }
 
     private Maintenance findOrThrow(Long id) {
@@ -107,33 +130,13 @@ public class MaintenanceService {
     private MaintenanceResponse toResponse(Maintenance m) {
         return new MaintenanceResponse(
                 m.getId(),
-                m.getVehicle().getId(),          // was getVehicleId()
+                m.getVehicle().getId(),
                 m.getMechanic().getId(),
                 m.getMaintenanceDate(),
                 m.getDescription(),
                 m.getCost(),
                 m.getOdometer(),
-                m.getStatus().name());           // remove .name() if the response field is the enum
+                m.getStatus().name()
+        );
     }
-
-        public MaintenanceResponse getMaintenanceById(Long id) {
-
-            Maintenance maintenance =
-                    maintenanceRepository.findById(id)
-                            .orElseThrow(() ->
-                                    new RuntimeException(
-                                            "Maintenance not found"));
-
-            return new MaintenanceResponse(
-                    maintenance.getId(),
-                    maintenance.getVehicle().getVehicleId(),
-                    maintenance.getMechanic().getId(),
-                    maintenance.getMaintenanceDate(),
-                    maintenance.getDescription(),
-                    maintenance.getCost(),
-                    maintenance.getOdometer(),
-                    maintenance.getStatus()
-            );
-        }
-    }
-
+}

@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 public class TripService {
@@ -30,7 +31,10 @@ public class TripService {
     @Transactional
     public TripResponse startTrip(TripRequest request) {
 
-        AssignmentEntity assignment = assignmentRepository.findById(request.getId())
+        if (request.getAssignmentId() == null)
+            throw new BusinessRuleException("Assignment id is required");
+
+        AssignmentEntity assignment = assignmentRepository.findById(request.getAssignmentId())
                 .orElseThrow(() -> new ResourceNotFoundException("Assignment not found"));
 
         if (assignment.getStatus() != AssignmentStatus.ACTIVE)
@@ -40,7 +44,7 @@ public class TripService {
         if (vehicle.getStatus() == VehicleStatus.MAINTENANCE || vehicle.getStatus() == VehicleStatus.RETIRED)
             throw new BusinessRuleException("Vehicle is not operational");
 
-        if (tripRepository.existsByAssignmentVehicleIdAndStatus(vehicle.getId(), TripStatus.IN_PROGRESS))
+        if (tripRepository.existsByAssignment_Vehicle_IdAndStatus(vehicle.getId(), TripStatus.IN_PROGRESS))
             throw new BusinessRuleException("This vehicle already has a trip in progress");
 
         if (request.getStartOdometer() == null)
@@ -60,7 +64,7 @@ public class TripService {
         trip.setPurpose(request.getPurpose());
         trip.setStatus(TripStatus.IN_PROGRESS);
 
-        return mapToResponse(tripRepository.save(trip));
+        return TripResponse.from(tripRepository.save(trip));
     }
 
     @Transactional
@@ -86,31 +90,19 @@ public class TripService {
         trip.setEndDateTime(LocalDateTime.now());
         trip.setStatus(TripStatus.COMPLETED);
 
-        // Completing a trip updates the vehicle's mileage
         VehicleEntity vehicle = trip.getAssignment().getVehicle();
         vehicle.setMileage(request.getEndOdometer());
         vehicleRepository.save(vehicle);
 
-        return mapToResponse(tripRepository.save(trip));
+        return TripResponse.from(tripRepository.save(trip));
     }
 
-    private TripResponse mapToResponse(TripEntity trip) {
-        TripResponse response = new TripResponse();
+    public TripResponse getTripById(Long id) {
+        return TripResponse.from(tripRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Trip not found")));
+    }
 
-        response.setId(trip.getId());
-        if (trip.getAssignment() != null)
-            response.setAssignmentId(trip.getAssignment().getId());
-
-        response.setStartDateTime(trip.getStartDateTime());
-        response.setEndDateTime(trip.getEndDateTime());
-        response.setStartOdometer(trip.getStartOdometer());
-        response.setEndOdometer(trip.getEndOdometer());
-        response.setStartFuelLevel(trip.getStartFuelLevel());
-        response.setEndFuelLevel(trip.getEndFuelLevel());
-        response.setDestination(trip.getDestination());
-        response.setPurpose(trip.getPurpose());
-        response.setStatus(trip.getStatus().name());   // remove .name() if TripResponse.status is TripStatus
-
-        return response;
+    public List<TripResponse> getAllTrips() {
+        return tripRepository.findAll().stream().map(TripResponse::from).toList();
     }
 }

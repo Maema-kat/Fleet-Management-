@@ -15,9 +15,9 @@ public class UserRequest {
         return firstName;
     }
 
-    public void setName(String firstName) {
-        this.firstName = firstName;
-    }
+    public void setFirstName(String firstName) {
+        this.firstName = firstName;}
+
 
     public String getLastName() {
         return lastName;

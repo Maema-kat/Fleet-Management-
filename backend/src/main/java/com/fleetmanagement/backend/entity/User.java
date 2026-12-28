@@ -8,6 +8,7 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+
     private String firstName;
 
     private String lastName;
@@ -43,6 +44,9 @@ public class User {
         return firstName;
     }
 
+    public void setId(Long id) {
+        this.id = id;
+    }
 
     public void setFirstName(String firstName) {
         this.firstName = firstName;
@@ -88,4 +92,5 @@ public class User {
         this.role = role;
 
     }
+
 }

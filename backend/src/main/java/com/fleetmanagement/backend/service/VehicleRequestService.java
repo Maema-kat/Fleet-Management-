@@ -39,7 +39,7 @@ public class VehicleRequestService {
         if (driver.getStatus() == DriverStatus.SUSPENDED)
             throw new BusinessRuleException("Suspended driver cannot request a vehicle");
 
-        if (assignmentRepository.existsByDriverIdAndStatus(driver.getId(), AssignmentStatus.ACTIVE))
+        if (assignmentRepository.existsByDriver_IdAndStatus(driver.getId(), AssignmentStatus.ACTIVE))
             throw new BusinessRuleException("Driver already has an active assignment");
 
         if (!dto.startDate().isBefore(dto.endDate()))

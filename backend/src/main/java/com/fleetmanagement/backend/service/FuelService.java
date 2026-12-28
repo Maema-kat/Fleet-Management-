@@ -49,23 +49,20 @@ public class FuelService {
         vehicle.setMileage(request.getOdometer());
         vehicleRepository.save(vehicle);
 
-        FuelEntity saved = fuelRepository.save(fuel);
-
-        return new FuelResponse(
-                saved.getFuelId(),
-                saved.getVehicle().getId(),      // was getVehicleId()
-                saved.getLiters(),
-                saved.getCost(),
-                saved.getOdometer(),
-                saved.getDate());
+        return toResponse(fuelRepository.save(fuel));
     }
 
-    public FuelEntity getFuelId(Long id) {
-        return fuelRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Fuel record not found"));
+    public FuelResponse getFuelById(Long id) {
+        return toResponse(fuelRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Fuel record not found")));
     }
 
-    public List<FuelEntity> getAllFuels() {
-        return fuelRepository.findAll();
+    public List<FuelResponse> getAllFuels() {
+        return fuelRepository.findAll().stream().map(this::toResponse).toList();
+    }
+
+    private FuelResponse toResponse(FuelEntity f) {
+        return new FuelResponse(f.getFuelId(), f.getVehicle().getId(),
+                f.getLiters(), f.getCost(), f.getOdometer(), f.getDate());
     }
 }

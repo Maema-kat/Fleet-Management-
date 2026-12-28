@@ -29,16 +29,25 @@ public class AssignmentService {
 
     @Transactional
     public AssignmentEntity createAssignment(AssignmentRequest request) {
-
         DriverEntity driver = driverRepository.findById(request.getDriverId())
                 .orElseThrow(() -> new ResourceNotFoundException("Driver not found"));
         VehicleEntity vehicle = vehicleRepository.findById(request.getVehicleId())
                 .orElseThrow(() -> new ResourceNotFoundException("Vehicle not found"));
 
-        if (!request.getStartDate().isBefore(request.getEndDate()))
+        if (request.getStartDate() == null || request.getEndDate() == null
+                || !request.getStartDate().isBefore(request.getEndDate()))
             throw new BusinessRuleException("Start date must be before end date");
 
-        // ... keep all the driver and vehicle rule checks exactly as before ...
+        if (vehicle.getStatus() != VehicleStatus.AVAILABLE)
+            throw new BusinessRuleException("Vehicle is not available for assignment");
+        if (driver.getStatus() != DriverStatus.ACTIVE)
+            throw new BusinessRuleException("Driver must be active to be assigned a vehicle");
+        if (driver.getExpiryDate() == null || driver.getExpiryDate().isBefore(request.getEndDate()))
+            throw new BusinessRuleException("Driver license is expired or will expire before the assignment ends");
+        if (assignmentRepository.existsByVehicle_IdAndStatus(vehicle.getId(), AssignmentStatus.ACTIVE))
+            throw new BusinessRuleException("Vehicle already has an active assignment");
+        if (assignmentRepository.existsByDriver_IdAndStatus(driver.getId(), AssignmentStatus.ACTIVE))
+            throw new BusinessRuleException("Driver already has an active assignment");
 
         AssignmentEntity assignment = new AssignmentEntity();
         assignment.setDriver(driver);
@@ -52,10 +61,13 @@ public class AssignmentService {
 
         return assignmentRepository.save(assignment);
     }
+
+    @Transactional(readOnly = true)
     public List<AssignmentEntity> getAllAssignments() {
         return assignmentRepository.findAll();
     }
 
+    @Transactional(readOnly = true)
     public AssignmentEntity getAssignmentById(Long id) {
         return assignmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Assignment not found"));
@@ -71,7 +83,7 @@ public class AssignmentService {
         assignment.setStatus(AssignmentStatus.ENDED);
 
         VehicleEntity vehicle = assignment.getVehicle();
-        if (vehicle.getStatus() == VehicleStatus.ASSIGNED) {   // never override MAINTENANCE or RETIRED
+        if (vehicle.getStatus() == VehicleStatus.ASSIGNED) {
             vehicle.setStatus(VehicleStatus.AVAILABLE);
             vehicleRepository.save(vehicle);
         }
@@ -79,3 +91,4 @@ public class AssignmentService {
         return assignmentRepository.save(assignment);
     }
 }
+
